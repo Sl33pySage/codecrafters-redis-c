@@ -17,10 +17,10 @@ int main() {
   printf("Logs from your program will appear here!\n");
 
   // Uncomment the code below to pass the first stage
-  //
+
   int server_fd, client_addr_len;
   struct sockaddr_in client_addr;
-  //
+
   server_fd = socket(AF_INET, SOCK_STREAM, 0);
   if (server_fd == -1) {
     printf("Socket creation failed: %s...\n", strerror(errno));
@@ -56,9 +56,21 @@ int main() {
   printf("Waiting for a client to connect...\n");
   client_addr_len = sizeof(client_addr);
 
-  accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
+  int client_fd =
+      accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
+  if (client_fd == -1) {
+    printf("Accept failed: %s \n", strerror(errno));
+    close(client_fd);
+    return 1;
+  }
   printf("Client connected\n");
 
+  const char *response = "+PONG\r\n";
+  if (send(client_fd, response, strlen(response), 0) == -1) {
+    printf("Send Failed: %s \n", strerror(errno));
+  }
+
+  close(client_fd);
   close(server_fd);
 
   return 0;
