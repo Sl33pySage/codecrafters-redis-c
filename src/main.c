@@ -65,9 +65,23 @@ int main() {
   }
   printf("Client connected\n");
 
+  // Hint#1: How do I read data from a client connection?
+  char buffer[1024];
   const char *response = "+PONG\r\n";
-  if (send(client_fd, response, strlen(response), 0) == -1) {
-    printf("Send Failed: %s \n", strerror(errno));
+  // Use the recv function on the client's socket to read data:
+  // a. The sizeof(buffer) argument specifies the maximum number of bytes to
+  // recieve at once. b. recv() returns 0 when the client has closed the
+  // connection, and -1 on error.
+  while (1) {
+    // Hint#2: How do I handle multiple commands?
+    // Wrap your recv() and send() calls in a loop. Break out of the loop when
+    // the client disconnects (i.e., when recv() returns 0 or a negative value):
+    // This loop will keep reading commands and responding with +PONG\r\n until
+    // the client closes the connection.
+    ssize_t bytes_read = recv(client_fd, buffer, sizeof(buffer), 0);
+    if (bytes_read <= 0)
+      break;
+    send(client_fd, response, strlen(response), 0);
   }
 
   close(client_fd);
