@@ -21,6 +21,7 @@ int main() {
 
   int server_fd, client_addr_len;
   struct sockaddr_in client_addr;
+  int kq = kqueue();
 
   server_fd = socket(AF_INET, SOCK_STREAM, 0);
   if (server_fd == -1) {
@@ -70,10 +71,11 @@ int main() {
   const char *response = "+PONG\r\n";
   while (1) {
     ssize_t bytes_read = recv(client_fd, buffer, sizeof(buffer), 0);
-    if (bytes_read <= 0)
+    // if (bytes_read <= 0)
+    //  break;
+    // send(client_fd, response, strlen(response), 0);
+    if (kq <= 0)
       break;
-    send(client_fd, response, strlen(response), 0);
-    int que = kqueue();
   }
 
   // If you are doing an event loop, look into the epoll() syscall if you're on
