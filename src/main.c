@@ -22,6 +22,7 @@ int main() {
   int server_fd, client_addr_len;
   struct sockaddr_in client_addr;
   int kq = kqueue();
+  int count = kevent(kq, );
 
   server_fd = socket(AF_INET, SOCK_STREAM, 0);
   if (server_fd == -1) {
@@ -78,56 +79,9 @@ int main() {
       break;
   }
 
-  // If you are doing an event loop, look into the epoll() syscall if you're on
-  // linux, and the kqueue() syscall if you're on Mac (Just open their man
-  // pages)
-
   // The best explanation for event loop I've seen is this talk by Philip Robert
   // (https://www.youtube.com/watch?v=8aGhZQkoFbQ&ab_channel=JSConf) — What the
   // heck is the event loop anyway?
-
-  // Redis Event Loop Implementation:
-  // Redis uses ONE MAIN THREAD running an infinite while loop (aeMain) to
-  // handle thousands of clients and scheduled tasks sequentially without
-  // blocking. Redis tracks only two types of work inside it's loop:
-  // a.  File Events: Network activity on sockets. When a client connect, sends
-  // a command, or is ready to recieve a reply, the operating system treats that
-  // socket like a file and flags it as "ready".
-  // b. Time Events: Scheduled background alarms. The main timer is serverCron
-  // (running every 100ms by default), which cleans up expired keys, updates
-  // stats, and checks replication.
-
-  // How One Loop Iteration Works (aeProcessEvents)
-  // Every single tick of the aeMain loop follows the exact same 5-step cycle:
-  // 1. Calculate sleep time. Redis checks its list of Time Events to find the
-  // soonest upcoming alarm. If the next alarm goes off in 40ms, Redis tells
-  // itself: "Don't sleep longer than 40ms."
-  // 2. Run beforeSleep tasks. Right before resting, Redis does quick
-  // housekeeping—such as flushing disk logs (AOF) and queuing up replies for
-  // clients.
-  // 3. Sleep and wait (aeApiPoll). Redis hands all active client sockets to the
-  // operating system's I/O multiplexer (epoll on Linux, kqueue on macOS) and
-  // goes to sleep. The OS watches thousands of idle connections at near-zero
-  // CPU cost and wakes Redis up the instant any socket has data ready—or when
-  // the 40ms timer runs out.
-  // 4. Process File Events. For every socket the OS woke it up for, Redis runs
-  // its matching callback:
-  // • New connection? Run acceptTcpHandler.
-  // • Incoming command? Run readQueryFromClient, execute the command in memory,
-  // and queue the answer.
-  // • Client ready for data? Run sendReplyToClient.
-  // 5. Process Time Events. Redis checks its timer list and runs any alarm
-  // whose deadline has passed (like serverCron). Then the loop immediately
-  // repeats from Step 1.
-
-  // Why This Design Works
-  // Because every command executes one by one on a single thread inside Step 4,
-  // Redis never needs complex locks or thread synchronization—commands are
-  // naturally atomic. As long as no single command takes a long time to run
-  // (like scanning millions of keys at once), the loop spins thousands of times
-  // per second with sub-millisecond latency. For further reading on the C
-  // structs (aeEventLoop, aeFileEvent) and hooks, see the Redis Event Library
-  // Documentation.
 
   close(client_fd);
   close(server_fd);
