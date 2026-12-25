@@ -86,6 +86,8 @@ int main() {
   // (https://www.youtube.com/watch?v=8aGhZQkoFbQ&ab_channel=JSConf) — What the
   // heck is the event loop anyway?
 
+  // On Chapter 5.1 Thread Based Concurrency
+
   close(client_fd);
   close(server_fd);
 
