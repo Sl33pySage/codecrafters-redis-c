@@ -86,6 +86,21 @@ int main() {
   // (https://www.youtube.com/watch?v=8aGhZQkoFbQ&ab_channel=JSConf) — What the
   // heck is the event loop anyway?
 
+  // 5.1 Thread-based concurrency
+  // Multi-threading Psuedo Code:
+  // fd = socket()
+  // bind(fd, address)
+  // listen(fd)
+  // while True:
+  //     conn_fd = accept()
+  //     new_thread(do_something_with, conn_fd)
+  //     # continue to accept the next client without blocking
+  // def do_something_with(conn_fd):
+  //     while not_quiting(conn_fd):
+  //         req = read_request(conn_fd)      # blocks thread
+  //         res = process(req)
+  //         write_response(conn_fd, res)     # blocks thread
+  //    close(conn_fd)
   close(client_fd);
   close(server_fd);
 
