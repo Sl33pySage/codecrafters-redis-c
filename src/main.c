@@ -84,6 +84,55 @@ void buf_consume(Buffer *b, size_t n) {
   b->len -= n;
 }
 
+// poll() returns  a fd list. We needto map each fd to the Conn object.
+// The poll() syscall
+// The readiness API takes a list of fds that the program wantsto do IO on, then
+// returns a list of fds ready for IO. There are 2 types of readiness: read and
+// write.
+// can_read, can_write = wait_for_readiness(want_read, want_write)
+int poll(struct pollfd *fds, nfds_t nfds, int timeout);
+struct pollfd {
+  int fd;
+  short events;  // request: want to read, write or both?
+  short revents; // returned: can read? can write?
+};
+
+typedef struct {
+  Conn **data; // array of (Conn *) pointers, indexed by fd
+  size_t cap;  // total slots allocated
+} ConnList;
+
+typedef struct {
+  struct pollfd *data; // array of pollfd structs
+  size_t len;          // how many active sockets are in the list right now
+  size_t cap;          // total slots allocated
+} PollList;
+
+void poll_push(PollList *list, struct pollfd pfd) {
+  if (list->len == list->cap) {
+    list->cap = (list->cap == 0) ? 16 : list->cap * 2;
+    list->data = realloc(list->data, list->cap * sizeof(struct pollfd));
+  }
+  list->data[list->len++] = pfd;
+}
+
+void conn_put(ConnList *list, Conn *conn) {
+  size_t fd = (size_t)conn->fd;
+  if (fd >= list->cap) {
+    size_t new_cap = (list->cap == 0) ? 16 : list->cap * 2;
+    while (new_cap <= fd) {
+      new_cap *= 2;
+    }
+    list->data = realloc(list->data, new_cap * sizeof(Conn *));
+    // Zero out the newly allocated slots so empty are NULL
+    for (size_t i = list->cap; i < new_cap; i++) {
+      list->data[i] = NULL;
+    }
+    list->cap = new_cap;
+  }
+  list->data[fd] = conn;
+}
+
 int main() {
   // Disable output buffering
   setbuf(stdout, NULL);
@@ -142,19 +191,45 @@ int main() {
 
   char buffer[1024];
   const char *response = "+PONG\r\n";
-  int poll(struct pollfd * fds, nfds_t nfds, int timeout);
 
-  struct pollfd {
-    int fd;
-    short events;  // request: want to read, write or both?
-    short revents; // returned: can read? can write?
-  };
+  // a map of all client connections, keyed by fd
+  ConnList fd2conn = {0};
+  // the event loop
+  PollList poll_args = {0};
 
   while (1) {
-    ssize_t bytes_read = recv(client_fd, buffer, sizeof(buffer), 0);
-    if (bytes_read <= 0)
-      break;
-    send(client_fd, response, strlen(response), 0);
+    // prepare the arguments of the poll()
+    poll_args.len = 0;
+
+    // put the listening socket in the first position
+    struct pollfd pfd = {client_fd, POLLIN, 0};
+    poll_push(&poll_args, pfd);
+
+    // the rest are connection sockets
+    for (size_t i = 0; i < fd2conn.cap; i++) {
+      Conn *conn = fd2conn.data[i];
+      if (!conn) {
+        continue;
+      }
+      struct pollfd pfd = {conn->fd, POLLERR, 0};
+      // poll() flags from the application's intent
+      if (conn->want_read) {
+        pfd.events |= POLLIN;
+      }
+      if (conn->want_write) {
+        pfd.events |= POLLOUT;
+      }
+      poll_push(&poll_args, pfd);
+    }
+
+    // wait for readiness (next step in the tutorial)
+    int rv = poll(poll_args.data, (nfds_t)poll_args.len, -1);
+    // more
+
+    // ssize_t bytes_read = recv(client_fd, buffer, sizeof(buffer), 0);
+    // if (bytes_read <= 0)
+    //   break;
+    // send(client_fd, response, strlen(response), 0);
   }
 
   // The best explanation for event loop I've seen is this talk by Philip Robert
