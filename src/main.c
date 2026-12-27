@@ -222,6 +222,22 @@ int main() {
       poll_push(&poll_args, pfd);
     }
 
+    // the event loop
+    while (true) {
+      // prepare the arguments of the poll()
+      // //...
+
+      // wait for readiness
+      int rv = poll(poll_args.data(), (nfds_t)poll_args.size(), -1);
+      if (rv < 0 && errno == EINTR) {
+        continue; // not on error
+      }
+      if (rv < 0) {
+        die("poll");
+      }
+      //...
+    }
+
     // wait for readiness (next step in the tutorial)
     int rv = poll(poll_args.data, (nfds_t)poll_args.len, -1);
     // more
