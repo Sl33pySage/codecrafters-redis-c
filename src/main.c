@@ -233,6 +233,19 @@ int main() {
       // wait for readiness
       int rv = poll(poll_args.data(), (nfds_t)poll_args.size(), -1);
       // ..
+
+      // handle connection sockets
+      for (size_t i = 1; i < poll_args.size(); i++) { // note: skip the 1st
+        uint32_t ready = poll_args[i].revents;
+        Conn *conn = fd2conn[poll_args[i].fd];
+        if (ready & POLLIN) {
+          handle_read(conn); // application logic
+        }
+        if (ready & POLLOUT) {
+          handle_write(conn); // application logic
+        }
+      }
+
       if (poll_args[0].revents) {
         if (Conn *conn = handle_accept(fd)) {
           // put it into the map
