@@ -225,10 +225,23 @@ int main() {
     // the event loop
     while (true) {
       // prepare the arguments of the poll()
-      // //...
+      poll_args.clear();
+      // put the listening sockets in the first position
+      struct pollfd pfd = {fd, POLLIN, 0};
+      poll_args.push_back(pfd);
 
       // wait for readiness
       int rv = poll(poll_args.data(), (nfds_t)poll_args.size(), -1);
+      // ..
+      if (poll_args[0].revents) {
+        if (Conn *conn = handle_accept(fd)) {
+          // put it into the map
+          if (fd2conn.size() <= (size_t)conn->fd) {
+            fd2conn.resize(conn->fd + 1);
+          }
+          fd2conn[conn->fd] = conn;
+        }
+      }
       if (rv < 0 && errno == EINTR) {
         continue; // not on error
       }
